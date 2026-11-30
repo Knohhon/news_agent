@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if [ -x .venv/Scripts/python.exe ]; then
+    exec .venv/Scripts/python.exe scripts/check.py
+elif [ -x .venv/bin/python ]; then
+    exec .venv/bin/python scripts/check.py
+else
+    exec python scripts/check.py
+fi
