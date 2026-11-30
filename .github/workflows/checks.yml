@@ -4,7 +4,9 @@ on: [push, pull_request]
 
 jobs:
   checks:
+    name: Checks (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -14,4 +16,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -e ".[dev]"
-      - run: python scripts/check.py
+      - name: Ruff and pytest
+        env:
+          PYTHONWARNDEFAULTENCODING: '1'
+          PYTHONWARNINGS: error::EncodingWarning
+        run: python scripts/check.py

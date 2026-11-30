@@ -1,5 +1,8 @@
-"""Allowlisted tool definitions; handlers are added in the agent-core milestone."""
+"""Allowlisted definitions and explicitly registered asynchronous handlers."""
 
+import inspect
+import math
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -28,6 +31,16 @@ class ToolDefinition:
     arguments: type[Contract]
     timeout_s: float = 15.0
     side_effect_policy: Literal["read_only", "propose_feedback"] = "read_only"
+    handler: Callable[[Contract], Awaitable[ToolResult]] | None = None
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.timeout_s) or self.timeout_s <= 0:
+            raise ValueError("Tool timeout must be positive and finite.")
+        if self.handler is not None and not (
+            inspect.iscoroutinefunction(self.handler)
+            or (callable(self.handler) and inspect.iscoroutinefunction(self.handler.__call__))
+        ):
+            raise ValueError("Tool handlers must be asynchronous.")
 
     def schema(self) -> dict[str, Any]:
         return {
@@ -66,12 +79,23 @@ class ToolRegistry:
     def schemas(self) -> list[dict[str, Any]]:
         return [definition.schema() for definition in self._definitions.values()]
 
+    def available_schemas(self) -> list[dict[str, Any]]:
+        """Only advertise tools that can actually execute in the current profile."""
+        return [item.schema() for item in self._definitions.values() if item.handler is not None]
+
+    def get(self, name: str) -> ToolDefinition | None:
+        return self._definitions.get(name)
+
     def parse_call(self, name: str, arguments_json: str) -> Contract | ToolResult:
         """Validate only; callers must audit attempts before calling this method."""
         definition = self._definitions.get(name)
         if definition is None:
             return self._error(ErrorCode.NOT_FOUND, "Unknown tool.")
-        if len(arguments_json.encode("utf-8")) > 16_384:
+        try:
+            size = len(arguments_json.encode("utf-8"))
+        except UnicodeEncodeError:
+            return self._error(ErrorCode.INVALID_ARGUMENTS, "Invalid argument encoding.")
+        if size > 16_384:
             return self._error(ErrorCode.INVALID_ARGUMENTS, "Arguments exceed size limit.")
         try:
             return definition.arguments.model_validate_json(arguments_json)

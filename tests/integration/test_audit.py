@@ -20,7 +20,10 @@ def journal(tmp_path, **kwargs):
 
 
 def read_log(tmp_path):
-    return [json.loads(line) for line in (tmp_path / "agent.jsonl").read_text().splitlines()]
+    return [
+        json.loads(line)
+        for line in (tmp_path / "agent.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
 
 
 def test_correlated_start_finish_and_retry_are_persisted_once(tmp_path):
@@ -53,7 +56,7 @@ def test_both_sinks_are_redacted(tmp_path):
             )
         )
         stored = audit.db.execute("SELECT body_json FROM audit_events").fetchone()[0]
-    combined = stored + (tmp_path / "agent.jsonl").read_text()
+    combined = stored + (tmp_path / "agent.jsonl").read_text(encoding="utf-8")
     for forbidden in (
         secret,
         "other-secret",
@@ -156,7 +159,7 @@ def test_rotation_keeps_bounded_backups_with_valid_json(tmp_path):
     paths = list(tmp_path.glob("agent.jsonl*"))
     assert len(paths) == 3
     for path in paths:
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             assert json.loads(line)["event"] == "tool.requested"
 
 

@@ -3,6 +3,8 @@
 `unit/` содержит проверки конфигурации, bootstrap-команды и контрактов инструментов.
 `integration/test_audit.py` проверяет SQLite/JSONL: redaction, сбои записи,
 восстановление после рестарта, ротацию и переходы жизненного цикла.
+`integration/test_executor.py` проверяет mock-обработчики с реальным аудитом:
+отмену, таймауты, бюджеты, дубликаты, недоступные tools и сбои записи.
 Запуск всех проверок вместе с Ruff: `python scripts/check.py`.
 Только тесты: `python -m pytest`; только unit: `python -m pytest tests/unit`.
 Установка окружения описана в `docs/DEVELOPMENT.md`.
@@ -17,4 +19,5 @@ pytest уже используется; pytest-asyncio, pytest-qt и respx бу�
 Offline-проверки не должны требовать реальных API. Нативные Windows-проверки
 и проверки с живыми API отмечайте отдельно.
 
+Асинхронные проверки executor используют `asyncio.run`, без дополнительных plugins.
 Mock LLM/HTTP и проверки Langfuse будут добавлены вместе с адаптерами.

@@ -91,6 +91,7 @@ class ErrorCode(StrEnum):
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
     DUPLICATE_CALL = "DUPLICATE_CALL"
     CANCELLED = "CANCELLED"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
 class ToolError(Contract):

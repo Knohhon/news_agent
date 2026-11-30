@@ -20,6 +20,7 @@ class Redactor:
     secrets: tuple[str, ...] = ()
 
     def text(self, value: str) -> str:
+        value = value.encode("utf-8", errors="replace").decode("utf-8")
         for secret in sorted(filter(None, self.secrets), key=len, reverse=True):
             value = value.replace(secret, "[REDACTED]")
         value = _BEARER.sub("Bearer [REDACTED]", value)
