@@ -239,7 +239,9 @@ def test_run_deadline_limits_wait_for_handler(audit):
     async def never(args):
         await asyncio.Event().wait()
 
-    result = asyncio.run(executor(audit, never, deadline_s=0.01).execute(call(), context()))
+    # A durable audit write can exceed 10 ms under Docker/Windows I/O load.
+    # Keep the run deadline below the handler's 1 s timeout without racing fsync.
+    result = asyncio.run(executor(audit, never, deadline_s=0.5).execute(call(), context()))
     assert result.result.error.code == ErrorCode.TIMEOUT
 
 

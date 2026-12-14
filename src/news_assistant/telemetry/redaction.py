@@ -13,6 +13,7 @@ _SENSITIVE = re.compile(
 _BEARER = re.compile(r"\bBearer\s+\S+", re.IGNORECASE)
 _KEY = re.compile(r"\bsk-[A-Za-z0-9_-]+")
 _URL = re.compile(r"https?://[^\s\"<>]+")
+_LOCAL_PATH = re.compile(r"(?<![\w:/])(?:[A-Za-z]:[\\/]|\\\\|/(?!/))[^\r\n\"<>]+")
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ class Redactor:
             except ValueError:
                 return "[REDACTED URL]"
 
-        return _URL.sub(scrub_url, value)[:2000]
+        return _LOCAL_PATH.sub("[REDACTED PATH]", _URL.sub(scrub_url, value))[:2000]
 
     def clean(self, value: JsonValue, *, depth: int = 0) -> JsonValue:
         if depth > 8:

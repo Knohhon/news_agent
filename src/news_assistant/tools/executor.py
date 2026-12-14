@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from pydantic import ConfigDict, Field, JsonValue
 
-from news_assistant.telemetry.audit import AuditError, AuditEvent, AuditJournal, TerminalStatus
+from news_assistant.telemetry.audit import AuditError, AuditEvent, AuditSink, TerminalStatus
 from news_assistant.tools.contracts import Contract, ErrorCode, ToolError, ToolResult
 from news_assistant.tools.registry import ToolDefinition, ToolRegistry
 
@@ -30,6 +30,7 @@ class ExecutionContext(Contract):
     run_id: str = Field(min_length=1, max_length=200)
     llm_call_id: str = Field(min_length=1, max_length=200)
     trace_id: str | None = None
+    parent_span_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,7 @@ class ToolExecutor:
     def __init__(
         self,
         registry: ToolRegistry,
-        audit: AuditJournal,
+        audit: AuditSink,
         *,
         run_id: str,
         max_calls: int = 16,
@@ -106,12 +107,14 @@ class ToolExecutor:
         if context.run_id != self.run_id:
             raise ValueError("Executor belongs to a different run.")
         operation_id = uuid4().hex
+        span_id = uuid4().hex[:16]
         started = monotonic()
         details = {
             "tool_call_id": operation_id,
             "provider_tool_call_id": call.id,
             "llm_call_id": context.llm_call_id,
             "tool_name": call.name,
+            "parent_span_id": context.parent_span_id,
         }
         self.audit.record(
             AuditEvent(
@@ -120,6 +123,7 @@ class ToolExecutor:
                 run_id=context.run_id,
                 operation_id=operation_id,
                 trace_id=context.trace_id,
+                span_id=span_id,
                 details={**details, "args_redacted": _argument_summary(call.arguments)},
             )
         )
@@ -146,6 +150,7 @@ class ToolExecutor:
                     run_id=context.run_id,
                     operation_id=operation_id,
                     trace_id=context.trace_id,
+                    span_id=span_id,
                     status=status,
                     duration_ms=max(0, int((monotonic() - started) * 1000)),
                     details={

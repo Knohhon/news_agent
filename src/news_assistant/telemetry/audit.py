@@ -10,7 +10,7 @@ import sqlite3
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
-from typing import Literal, Self
+from typing import Literal, Protocol, Self
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
@@ -24,6 +24,7 @@ EventName = Literal[
     "llm.finished",
     "tool.requested",
     "tool.finished",
+    "telemetry.export_error",
 ]
 TerminalStatus = Literal["success", "partial", "error", "rejected", "cancelled", "interrupted"]
 _STARTS = {
@@ -61,9 +62,16 @@ class AuditEvent(BaseModel):
         if self.event in _STARTS:
             if self.status is not None or self.duration_ms is not None:
                 raise ValueError("Start events cannot have terminal fields.")
+        elif self.event == "telemetry.export_error":
+            if self.status is not None or self.duration_ms is not None:
+                raise ValueError("Diagnostic events cannot have terminal fields.")
         elif self.status is None or self.duration_ms is None:
             raise ValueError("Finished events need status and duration_ms.")
         return self
+
+
+class AuditSink(Protocol):
+    def record(self, event: AuditEvent) -> None: ...
 
 
 class AuditJournal:
@@ -143,6 +151,8 @@ class AuditJournal:
             raise AuditError("Cannot persist local audit.") from None
 
     def _check_transition(self, event: AuditEvent) -> None:
+        if event.event == "telemetry.export_error":
+            return
         previous = self.db.execute(
             "SELECT event, body_json FROM audit_events WHERE run_id = ? AND operation_id = ?",
             (event.run_id, event.operation_id),

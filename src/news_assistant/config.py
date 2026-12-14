@@ -54,7 +54,7 @@ class TelemetrySettings(SettingsModel):
     log_max_bytes: int = Field(default=10485760, gt=0)
     log_backup_count: int = Field(default=5, ge=1)
     langfuse_enabled: Literal[True] = True
-    langfuse_base_url: str = ""
+    langfuse_base_url: str = "http://localhost:3000"
     capture_remote_content: bool = False
 
 

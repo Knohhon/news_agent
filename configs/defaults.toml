@@ -31,5 +31,5 @@ log_level = "INFO"
 log_max_bytes = 10485760
 log_backup_count = 5
 langfuse_enabled = true # обязательно для штатного профиля
-langfuse_base_url = "" # URL выбранного Langfuse deployment
+langfuse_base_url = "http://localhost:3000" # self-hosted Docker Compose
 capture_remote_content = false # явное согласие для отправки текста

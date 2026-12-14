@@ -73,8 +73,8 @@ def test_explicit_missing_file_is_an_error(tmp_path):
         load_settings(user_path=tmp_path / "missing.toml")
 
 
-def test_model_and_endpoint_can_remain_unconfigured():
+def test_model_can_remain_unconfigured_and_langfuse_defaults_to_local_docker():
     settings = load_settings()
     assert settings.llm.model == ""
-    assert settings.telemetry.langfuse_base_url == ""
+    assert settings.telemetry.langfuse_base_url == "http://localhost:3000"
     assert settings.telemetry.capture_remote_content is False

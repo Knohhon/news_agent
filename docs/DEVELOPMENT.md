@@ -2,10 +2,12 @@
 
 ## Текущее состояние
 
-Шаги 1–3: конфигурация, pytest/Ruff, Git-хук/CI, контракты восьми инструментов,
-локальный аудит SQLite/JSONL и исполнитель с mock-проверками. M0 пока не завершён:
-Langfuse, оркестрация запросов и полноценные mock-интеграции ещё не реализованы.
-Агент, GUI и голос остаются целевыми возможностями из `SYSTEM_DESIGN.md`.
+Код bootstrap M0 реализован: конфигурация, pytest/Ruff, Git-хук/CI, контракты
+восьми инструментов, локальный аудит, исполнитель, оркестрация запросов,
+граница LLM и адаптер Langfuse с offline smoke. Live smoke с self-hosted
+Docker Langfuse подтверждён на Linux; приёмка M0 ещё требует нативного Windows-прогона.
+Agent loop, production
+LLM/news-провайдеры, GUI и голос остаются планом из `SYSTEM_DESIGN.md`.
 
 ## Окружение и проверки
 
@@ -18,16 +20,18 @@ python -m pip install -e ".[dev]"
 python scripts/check.py
 ```
 
+Для воспроизводимой установки с uv: `uv sync --locked --extra dev`, затем
+`uv run --locked --extra dev python scripts/check.py`.
+
 Единая команда последовательно выполняет `ruff check .`, `ruff format --check .`
 и `pytest`. При ошибке возвращает ненулевой код и останавливается.
 Форматирование вручную: `python -m ruff format .`.
 Настройки Ruff: Python 3.12, строка до 100 символов, правила E/F/I/UP/B.
 
-Зависимости описаны в `pyproject.toml`. Lockfile пока отсутствует:
-доступ к PyPI в текущем окружении недоступен (ошибка DNS).
-До завершения bootstrap нужно создать `uv.lock`, проверить установку из него
-на Windows и перевести CI на установку зафиксированных версий.
-Текущий CI устанавливает зависимости из диапазонов версий.
+Зависимости описаны в `pyproject.toml` и зафиксированы в `uv.lock`, включая
+Langfuse SDK 4.18.0. Чистая установка из lockfile проверена на Linux;
+CI использует `uv sync --locked --extra dev` на Windows и Linux.
+Нативный Windows-прогон пока не подтверждён.
 
 ## Git-хук и CI
 
@@ -40,14 +44,15 @@ git config core.hooksPath .githooks
 Хук запускает `scripts/check.py` через Python из `.venv` либо системный Python.
 Он проверяет весь рабочий каталог, включая незакоммиченные изменения;
 файлы автоматически не исправляет и не добавляет в индекс.
-В этой сессии хук не активирован: `.git` доступен агенту только для чтения.
+Наличие файла хука не активирует его автоматически; настройка выполняется в каждом клоне.
 `.github/workflows/checks.yml` запускает те же проверки на Windows и Linux.
 Матрица использует `fail-fast: false`, чтобы сбой одной ОС не отменял проверку другой.
 В шаге проверок включены `PYTHONWARNDEFAULTENCODING=1` и
 `PYTHONWARNINGS=error::EncodingWarning`: неявная кодировка текстовых файлов
 теперь вызывает ошибку и на Linux. JSONL-тесты явно читают UTF-8.
 Регрессия воспроизведена локально до исправления; после исправления все 116 тестов
-и Ruff проходят с этими настройками. Исправленный Windows job удалённо ещё не запускался.
+и Ruff проходили с этими настройками. Результат исправленного Windows job
+в этом документе пока не подтверждён.
 
 ## Конфигурация
 
@@ -60,10 +65,19 @@ python -m news_assistant --config configs/defaults.toml --model tool-capable-mod
 `configs/defaults.toml` — пример; тест проверяет его совпадение со встроенными
 значениями. Частичные пользовательские файлы дополняются defaults.
 Неизвестные поля, неверные типы и отключение обязательной телеметрии отклоняются.
-Модель и endpoint Langfuse можно пока оставить пустыми: их готовность будет
-проверяться при реализации штатного профиля запуска.
+Модель можно пока оставить пустой. Langfuse по умолчанию использует локальный
+self-hosted Docker Compose на `http://localhost:3000`.
 
-Точка входа проверяет настройки и завершается; сеть и GUI не запускает.
+Обычный запуск проверяет настройки и завершается; сеть и GUI не запускает.
+Синтетическая проверка телеметрии: `python -m news_assistant --telemetry-smoke offline --data-dir PATH`.
+Профиль `--telemetry-smoke langfuse` требует endpoint в TOML и переменных
+`LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY`; отправляет только синтетический сценарий.
+Успешный код выхода live smoke требует подтверждения дерева observations через API.
+Локальный стек: `python scripts/langfuse.py init`, затем
+`python scripts/langfuse.py up`. В проектном окружении выполните
+`python scripts/langfuse.py smoke`: ключи будут прочитаны явно из
+`infra/langfuse/.env`, без вывода секретов. `init` не заменяет существующие ключи.
+`down` сохраняет volumes; интерфейс доступен на localhost:3000.
 Секреты в TOML не поддерживаются, `.env` автоматически не читается.
 Интеграция Credential Manager/keyring будет отдельным шагом.
 
@@ -76,7 +90,8 @@ python -m news_assistant --config configs/defaults.toml --model tool-capable-mod
 1. Конфигурация и проверки качества — реализованы в шаге 1.
 2. Контракты инструментов и основа локального JSONL/SQLite audit — реализованы в шаге 2.
 3. Исполнитель инструментов, аудит вызовов, отмена и mock-проверки — реализованы в шаге 3.
-4. Адаптер Langfuse и завершение оставшихся задач bootstrap M0.
+4. Адаптер Langfuse, оркестрация, mock smoke и lockfile — реализованы;
+   live smoke self-hosted Docker подтверждён на Linux, Windows-приёмка ещё впереди.
 5. Agent loop, бюджеты модели и первые RSS/web/article инструменты — M1.
 6. Источники arXiv/GitHub, evidence, дедупликация — M2; память — M3.
 7. Windows chat/tray и отмена — M4; голос — M5.
