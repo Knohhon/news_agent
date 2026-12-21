@@ -1,14 +1,14 @@
-"""Frozen bootstrap workflow, explicitly not a production LLM or agent loop."""
+"""Exercise the agent loop with frozen provider replies and a local tool."""
 
 from dataclasses import replace
 
-from pydantic import JsonValue
-
-from news_assistant.application.runner import RequestRunner, RunContext, RunResult
-from news_assistant.providers.gateway import ModelGateway, ModelReply
+from news_assistant.agent.loop import NewsAgent
+from news_assistant.application.runner import RunResult
+from news_assistant.config import LLMSettings
+from news_assistant.providers.gateway import ModelReply
 from news_assistant.telemetry.tracing import Telemetry
 from news_assistant.tools.contracts import Contract, ToolResult
-from news_assistant.tools.executor import ToolCall, ToolExecutor
+from news_assistant.tools.executor import ToolCall
 from news_assistant.tools.registry import DEFAULT_TOOLS, ToolRegistry
 
 
@@ -36,7 +36,7 @@ class _ScriptedProvider:
             )
         )
 
-    async def complete(self, *, model, messages, tools) -> ModelReply:
+    async def complete(self, *, model, messages, tools, max_output_tokens) -> ModelReply:
         return next(self.replies)
 
 
@@ -53,45 +53,5 @@ async def run_smoke(telemetry: Telemetry) -> RunResult:
         )
     )
 
-    async def workflow(context: RunContext) -> str:
-        executor = ToolExecutor(registry, telemetry, run_id=context.run_id)
-        gateway = ModelGateway(_ScriptedProvider(), telemetry)
-        messages: list[dict[str, JsonValue]] = [
-            {"role": "user", "content": "Synthetic bootstrap request."}
-        ]
-        # Three attempts: success, rejected arguments, success. No network or API keys.
-        generation = await gateway.complete(
-            context,
-            model="mock-bootstrap",
-            messages=messages,
-            tools=registry.available_schemas(),
-            round_number=1,
-        )
-        tool_context = context.tool_context(generation.operation_id, generation.span_id)
-        messages.append(
-            {
-                "role": "assistant",
-                "content": generation.reply.content,
-                "tool_calls": [
-                    {
-                        "id": call.id,
-                        "type": "function",
-                        "function": {"name": call.name, "arguments": call.arguments},
-                    }
-                    for call in generation.reply.tool_calls
-                ],
-            }
-        )
-        for call in generation.reply.tool_calls:
-            execution = await executor.execute(call, tool_context)
-            messages.append(execution.as_message())
-        final = await gateway.complete(
-            context,
-            model="mock-bootstrap",
-            messages=messages,
-            tools=registry.available_schemas(),
-            round_number=2,
-        )
-        return final.reply.content
-
-    return await RequestRunner(telemetry).run("Synthetic bootstrap request.", workflow)
+    agent = NewsAgent(LLMSettings(model="mock-bootstrap"), _ScriptedProvider(), registry, telemetry)
+    return await agent.run("Synthetic bootstrap request.")

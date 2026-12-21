@@ -1,2 +1,5 @@
-# RSS allowlist. Empty until sources are selected and validated.
-feeds = []
+# Only explicitly configured public feeds are fetched.
+[[feeds]]
+id = "nasa"
+publisher = "NASA"
+url = "https://www.nasa.gov/feed/"

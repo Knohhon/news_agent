@@ -5,6 +5,9 @@ model = "" # user must select a tool-capable model
 max_rounds = 8
 max_tool_calls = 16
 deadline_s = 90
+context_tokens = 32768
+max_tokens_per_run = 100000
+max_output_tokens = 2048
 
 [news]
 period_hours = 24

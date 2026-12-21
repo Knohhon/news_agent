@@ -38,6 +38,11 @@ class RunResult:
     status: TerminalStatus
 
 
+@dataclass(frozen=True)
+class PartialResponse:
+    content: str
+
+
 class RequestRunner:
     def __init__(self, telemetry: Telemetry):
         self.telemetry = telemetry
@@ -45,7 +50,7 @@ class RequestRunner:
     async def run(
         self,
         request: str,
-        workflow: Callable[[RunContext], Awaitable[JsonValue]],
+        workflow: Callable[[RunContext], Awaitable[JsonValue | PartialResponse]],
         *,
         session_id: str | None = None,
     ) -> RunResult:
@@ -59,7 +64,11 @@ class RequestRunner:
             details={"input": request},
         ) as operation:
             context = RunContext(session_id, run_id, trace_id, operation.span_id)
-            output = _JSON.validate_python(await workflow(context), strict=True)
+            response = await workflow(context)
+            if isinstance(response, PartialResponse):
+                operation.status = "partial"
+                response = response.content
+            output = _JSON.validate_python(response, strict=True)
             json.dumps(output, allow_nan=False)
             operation.details["output"] = output
             return RunResult(context, output, operation.status)

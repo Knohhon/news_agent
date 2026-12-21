@@ -28,7 +28,7 @@ class ExecutionContext(Contract):
 
     session_id: str = Field(min_length=1, max_length=200)
     run_id: str = Field(min_length=1, max_length=200)
-    llm_call_id: str = Field(min_length=1, max_length=200)
+    llm_call_id: str | None = Field(min_length=1, max_length=200)
     trace_id: str | None = None
     parent_span_id: str | None = None
 
@@ -103,6 +103,7 @@ class ToolExecutor:
         context: ExecutionContext,
         *,
         cancel: asyncio.Event | None = None,
+        allow_dispatch: bool = True,
     ) -> ToolExecution:
         if context.run_id != self.run_id:
             raise ValueError("Executor belongs to a different run.")
@@ -130,7 +131,7 @@ class ToolExecutor:
         result = _failure(ErrorCode.INTERNAL_ERROR, "Tool execution failed.")
         status: TerminalStatus = "error"
         try:
-            result, status = await self._dispatch(call, cancel)
+            result, status = await self._dispatch(call, cancel, allow_dispatch)
         except asyncio.CancelledError:
             result = _failure(ErrorCode.CANCELLED, "Tool execution cancelled.")
             status = "cancelled"
@@ -170,11 +171,12 @@ class ToolExecutor:
         self,
         call: ToolCall,
         cancel: asyncio.Event | None,
+        allow_dispatch: bool,
     ) -> tuple[ToolResult, TerminalStatus]:
         self._calls += 1
         if cancel is not None and cancel.is_set():
             return _failure(ErrorCode.CANCELLED, "Tool execution cancelled."), "cancelled"
-        if self._calls > self.max_calls or monotonic() >= self.deadline:
+        if not allow_dispatch or self._calls > self.max_calls or monotonic() >= self.deadline:
             return _failure(ErrorCode.BUDGET_EXCEEDED, "Tool budget exhausted."), "rejected"
         parsed = self.registry.parse_call(call.name, call.arguments)
         if isinstance(parsed, ToolResult):

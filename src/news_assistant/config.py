@@ -24,6 +24,9 @@ class LLMSettings(SettingsModel):
     max_rounds: int = Field(default=8, gt=0)
     max_tool_calls: int = Field(default=16, gt=0)
     deadline_s: int = Field(default=90, gt=0)
+    context_tokens: int = Field(default=32_768, gt=0)
+    max_tokens_per_run: int = Field(default=100_000, gt=0)
+    max_output_tokens: int = Field(default=2048, gt=0)
 
 
 class NewsSettings(SettingsModel):

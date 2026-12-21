@@ -11,7 +11,7 @@ _SENSITIVE = re.compile(
     re.IGNORECASE,
 )
 _BEARER = re.compile(r"\bBearer\s+\S+", re.IGNORECASE)
-_KEY = re.compile(r"\bsk-[A-Za-z0-9_-]+")
+_KEY = re.compile(r"\b(?:sk-|tvly-)[A-Za-z0-9_-]+")
 _URL = re.compile(r"https?://[^\s\"<>]+")
 _LOCAL_PATH = re.compile(r"(?<![\w:/])(?:[A-Za-z]:[\\/]|\\\\|/(?!/))[^\r\n\"<>]+")
 

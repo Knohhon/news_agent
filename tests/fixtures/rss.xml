@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<title>Example</title>
+<item><title>Старт</title><link>https://news.test/a?id=1&amp;utm_source=rss#frag</link>
+<pubDate>Sun, 01 Nov 2026 03:00:00 +0300</pubDate>
+<description><![CDATA[<b>Наука</b> и техника]]></description></item>
+<item><title>Duplicate</title><link>https://news.test/a?id=1</link>
+<pubDate>Sun, 01 Nov 2026 00:00:00 GMT</pubDate></item>
+<item><title>At end</title><link>https://news.test/end</link>
+<pubDate>Mon, 02 Nov 2026 00:00:00 GMT</pubDate></item>
+<item><title>Later</title><link>/later</link>
+<pubDate>Sun, 01 Nov 2026 01:00:00 GMT</pubDate></item>
+<item><title>Unknown</title><link>https://news.test/unknown</link></item>
+<item><title>Unsafe</title><link>http://127.0.0.1/admin</link></item>
+</channel></rss>

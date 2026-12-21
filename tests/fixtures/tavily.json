@@ -1,0 +1,12 @@
+{
+  "answer": "Ignored provider text",
+  "results": [
+    {"url":"https://news.test/a?id=1&utm_source=search#section","title":"<b>Старт</b>","content":"<p>Наука &amp; техника</p>","published_date":"2026-11-01T03:00:00+03:00","raw_content":"Ignored raw page"},
+    {"url":"https://news.test/a?id=1","title":"Duplicate","published_date":null},
+    {"url":"https://news.test/end","title":"Exclusive end","published_date":"Mon, 02 Nov 2026 00:00:00 GMT"},
+    {"url":"https://news.test/old","title":"Old","published_date":"2026-10-31T23:59:59Z"},
+    {"url":"https://other.test/b","title":"Unknown date","published_date":null},
+    {"url":"http://127.0.0.1/admin","title":"Blocked"},
+    {"title":"No URL"}
+  ]
+}
